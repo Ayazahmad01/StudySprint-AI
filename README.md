@@ -2,6 +2,8 @@
   <img src="docs/project-cover.svg" alt="StudySprint AI project cover" width="100%">
 </div>
 
+[![Offline Python tests](https://github.com/Ayazahmad01/StudySprint-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ayazahmad01/StudySprint-AI/actions/workflows/ci.yml)
+
 # StudySprint AI
 
 **Learn something today. Take your next step tomorrow.**
