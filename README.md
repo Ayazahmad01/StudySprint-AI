@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="docs/project-cover.svg" alt="StudySprint AI project cover" width="100%">
+</div>
+
 # StudySprint AI
 
 **Learn something today. Take your next step tomorrow.**
