@@ -106,7 +106,9 @@ The current application reads settings from environment variables first, then St
 
 | Path | Purpose |
 | --- | --- |
-| [app.py](app.py) | Streamlit interface, client setup, prompting, quiz validation and scoring. |
+| [app.py](app.py) | Streamlit interface, client setup, prompting and scoring. |
+| [quiz_helpers.py](quiz_helpers.py) | Quiz parsing, validation, deduplication and batch-generation logic. |
+| [tests/](tests/) | Offline regression tests using mocked model responses. |
 | [test_bedrock.py](test_bedrock.py) | Opt-in live connection example for the configured Bedrock Mantle service. |
 | [requirements.txt](requirements.txt) | Python application dependencies. |
 | [.env.example](.env.example) | Configuration template with a placeholder key. |
@@ -135,7 +137,13 @@ For authorized live testing:
 4. Try an empty topic or invalid credentials; check the application's error messages.
 5. Review generated explanations and answers against reliable study materials.
 
-No new live API calls or fresh test results are claimed by this documentation update.
+For the offline regression suite (no Bedrock credentials or network requests needed):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The suite checks field validation, malformed JSON recovery, duplicate rejection and retry limits using mocked model responses. These checks do not guarantee AI-generated content is factually correct.
 
 ## Project status
 
