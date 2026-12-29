@@ -42,27 +42,70 @@ def parse_json_response(text):
         )
 
 
-def normalize_question(text):
-    """Normalize question text for duplicate detection."""
-    text = unicodedata.normalize("NFKC", text).lower()
-    text = re.sub(r"`[^`]*`", " code ", text)
-    text = re.sub(r"[^a-z0-9]+", " ", text)
+# Preserve code spans, numeric literals, and operators: changing any of these
+# can change the answer even when the surrounding wording is identical.
+_CODE_SPAN = re.compile(r"(`+)(.*?)\1", re.DOTALL)
+_MEANINGFUL_TOKEN = re.compile(r"\d+(?:[.,]\d+)*|==|!=|<=|>=|\*\*|//|[+−*/%<>=^&|~-]")
 
-    return " ".join(text.split())
+
+def _question_parts(text):
+    """Return normalized prose and a signature of answer-sensitive details."""
+    normalized = []
+    signatures = []
+    position = 0
+
+    def add_prose(prose):
+        prose = unicodedata.normalize("NFKC", prose).casefold()
+        # Unicode letters and combining marks support non-Latin questions.
+        # Keep mathematical operators and punctuation in numeric literals.
+        prose = prose.replace("×", "*").replace("÷", "/").replace("−", "-")
+        signatures.extend(_MEANINGFUL_TOKEN.findall(prose))
+        meaningful = "+-*/%<>=^&|~_"
+        cleaned = "".join(
+            char if unicodedata.category(char)[0] in "LMN"
+            or char in meaningful
+            or (char in ".," and i > 0 and i + 1 < len(prose)
+                and prose[i - 1].isdigit() and prose[i + 1].isdigit())
+            or (char == "!" and i + 1 < len(prose) and prose[i + 1] == "=")
+            else " "
+            for i, char in enumerate(prose)
+        )
+        normalized.append(" ".join(cleaned.split()))
+
+    for match in _CODE_SPAN.finditer(text):
+        add_prose(text[position:match.start()])
+        # Python identifiers and string literals are case- and space-sensitive.
+        code = match.group(2).strip()
+        signatures.append(("code", code))
+        normalized.append("code:" + repr(code))
+        position = match.end()
+
+    add_prose(text[position:])
+    return " ".join(part for part in normalized if part), tuple(signatures)
+
+
+def normalize_question(text):
+    """Normalize question text without discarding Unicode or code."""
+    return _question_parts(text)[0]
 
 
 def is_duplicate_question(question, existing_questions):
-    """Detect exact and near-duplicate questions."""
-    normalized = normalize_question(question)
+    """Detect exact and near-duplicates without conflating distinct expressions."""
+    normalized, signature = _question_parts(question)
 
     if not normalized:
         return True
 
     for old_question in existing_questions:
-        old_normalized = normalize_question(old_question)
+        old_normalized, old_signature = _question_parts(old_question)
 
         if normalized == old_normalized:
             return True
+
+        # A different number, operator or code snippet may produce a different
+        # answer. Avoid fuzzy matching these questions as though they were prose.
+        if signature != old_signature:
+            continue
 
         if min(len(normalized), len(old_normalized)) >= 30:
             similarity = SequenceMatcher(
@@ -155,7 +198,7 @@ def validate_question(question, number):
         )
 
     unique_options = {
-        value.casefold()
+        unicodedata.normalize("NFKC", value).casefold()
         for value in options.values()
     }
 
