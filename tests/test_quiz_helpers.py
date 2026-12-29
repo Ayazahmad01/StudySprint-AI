@@ -67,6 +67,52 @@ class TestQuizValidation(unittest.TestCase):
         self.assertFalse(is_duplicate_question("What is the purpose of a list?",
                                                ["Which keyword defines a Python function?"]))
 
+    def test_distinct_inline_code_is_not_a_duplicate(self):
+        self.assertFalse(is_duplicate_question(
+            "What does `print(2 + 3)` return?",
+            ["What does `print(2 * 3)` return?"],
+        ))
+        self.assertTrue(is_duplicate_question(
+            "What does `print(2 + 3)` return?!",
+            ["What does `print(2 + 3)` return?"],
+        ))
+
+    def test_code_case_and_string_spaces_are_preserved(self):
+        self.assertFalse(is_duplicate_question(
+            "What is the value of `len('a  b')`?",
+            ["What is the value of `len('a b')`?"],
+        ))
+        self.assertFalse(is_duplicate_question(
+            "What is the result of calling `str.isupper()`?",
+            ["What is the result of calling `str.islower()`?"],
+        ))
+
+    def test_distinct_math_operators_and_numbers_are_not_duplicates(self):
+        cases = [
+            ("2 + 3", "2 - 3"),
+            ("2 * 3", "2 / 3"),
+            ("3 + 3", "2 + 3"),
+            ("1.2", "12"),
+        ]
+        for a, b in cases:
+            with self.subTest(a=a, b=b):
+                self.assertFalse(is_duplicate_question(
+                    f"What is the result of the expression {a}?",
+                    [f"What is the result of the expression {b}?"],
+                ))
+
+    def test_non_latin_questions_preserve_distinctions(self):
+        a = "ما هي وظيفة القائمة في بايثون؟"
+        b = "ما هي وظيفة القاموس في بايثون؟"
+        self.assertFalse(is_duplicate_question(a, [b]))
+        self.assertTrue(is_duplicate_question(a, [a]))
+        self.assertFalse(is_duplicate_question("如何使用列表？", ["如何使用字典？"]))
+
+    def test_unicode_compatibility_options_are_deduplicated(self):
+        with self.assertRaisesRegex(ValueError, "duplicate answer options"):
+            validate_question(question(options={"A": "Ａ", "B": "A", "C": "if", "D": "else"}), 1)
+
+
 
 class TestQuizBatch(unittest.TestCase):
     def test_malformed_json_retries_and_recovers(self):
@@ -98,6 +144,14 @@ class TestQuizBatch(unittest.TestCase):
         model = Mock(return_value=reply(original, distinct))
         result = batch(model, existing=[original["question"]])
         self.assertEqual(result[0]["question"], distinct["question"])
+
+    def test_batch_accepts_different_code_questions(self):
+        a = question("What does `print(2 + 3)` return?")
+        b = question("What does `print(2 * 3)` return?")
+        model = Mock(return_value=reply(a, b))
+        result = batch(model, count=2)
+        self.assertEqual(len(result), 2)
+        self.assertEqual(model.call_count, 1)
 
     def test_invalid_count_does_not_call_model(self):
         model = Mock()

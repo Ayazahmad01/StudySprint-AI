@@ -54,7 +54,7 @@ flowchart TD
     A --> R["Score, explanations and next steps"]
 ```
 
-Quiz generation runs in batches of up to five questions. Invalid or duplicate candidates are rejected; the generator has up to three attempts per batch and reports an error if it cannot collect the requested number of valid questions. Validation checks structure and consistency, but does not independently verify the factual accuracy of generated content.
+Quiz generation runs in batches of up to five questions. Invalid or duplicate candidates are rejected; Unicode letters, numeric expressions and inline code are preserved when detecting duplicates. The generator has up to three attempts per batch and reports an error if it cannot collect the requested number of valid questions. Validation checks structure and consistency, but does not independently verify the factual accuracy of generated content.
 
 ## Quick start
 
@@ -111,7 +111,7 @@ The current application reads settings from environment variables first, then St
 | [app.py](app.py) | Streamlit interface, client setup, prompting and scoring. |
 | [quiz_helpers.py](quiz_helpers.py) | Quiz parsing, validation, deduplication and batch-generation logic. |
 | [tests/](tests/) | Offline regression tests using mocked model responses. |
-| [test_bedrock.py](test_bedrock.py) | Opt-in live connection example for the configured Bedrock Mantle service. |
+| [test_bedrock.py](test_bedrock.py) | Configuration check with an explicit opt-in live Bedrock Mantle request. |
 | [requirements.txt](requirements.txt) | Python application dependencies. |
 | [.env.example](.env.example) | Configuration template with a placeholder key. |
 | [screenshots/](screenshots/) | Committed interface screenshots. |
@@ -125,11 +125,19 @@ Run a syntax-only check without making a model request:
 python -m py_compile app.py test_bedrock.py
 ```
 
-The repository includes `test_bedrock.py`, which makes a real API request using a local key and a hardcoded example endpoint/model. This is an integration example, **not** an offline unit test. Run it only after checking the endpoint/model and your account's usage costs:
+The configuration check uses the same environment variable names and defaults as the app, without contacting the model or printing keys:
 
 ```bash
 python test_bedrock.py
 ```
+
+To make one actual connection check, explicitly opt in after checking your endpoint/model access and usage costs:
+
+```bash
+python test_bedrock.py --live
+```
+
+A failed check exits nonzero; no automatic retries are made.
 
 For authorized live testing:
 
@@ -145,7 +153,7 @@ For the offline regression suite (no Bedrock credentials or network requests nee
 python -m unittest discover -s tests -v
 ```
 
-The suite checks field validation, malformed JSON recovery, duplicate rejection and retry limits using mocked model responses. These checks do not guarantee AI-generated content is factually correct.
+The suite checks field validation, malformed JSON recovery, Unicode/code/math duplicate handling, retry limits and opt-in diagnostic behavior with mocked model responses. These checks do not guarantee AI-generated content is factually correct.
 
 ## Project status
 
